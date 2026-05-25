@@ -57,7 +57,21 @@ npm install @orquestradev/signer-mcp @solana/keychain-privy
 
 ## MCP Client Config Examples
 
-### Claude Desktop (`~/Library/Application Support/Claude/claude_desktop_config.json`)
+Each section below shows how to configure a specific backend for both **Claude Desktop** and **Claude Code**.
+
+> **Claude Desktop config file location:**
+> - macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`
+> - Windows: `%APPDATA%\Claude\claude_desktop_config.json`
+
+> **Claude Code** — run the `claude mcp add` command, or manually edit `~/.claude.json` (user-level) or `.claude/settings.json` (project-level).
+
+---
+
+### Memory (built-in)
+
+No extra package needed. Private key stored in-process via Web Crypto API.
+
+**Claude Desktop**
 
 ```json
 {
@@ -67,32 +81,34 @@ npm install @orquestradev/signer-mcp @solana/keychain-privy
       "args": ["-y", "@orquestradev/signer-mcp"],
       "env": {
         "KEYCHAIN_BACKEND": "memory",
-        "KEYCHAIN_PRIVATE_KEY": "<base58-or-path-to-keypair.json>"
+        "KEYCHAIN_PRIVATE_KEY": "<base58-private-key-or-path-to-keypair.json>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
       }
     }
   }
 }
 ```
 
-### AWS KMS example
+**Claude Code**
 
-```json
-{
-  "mcpServers": {
-    "solana-signer": {
-      "command": "npx",
-      "args": ["-y", "@orquestradev/signer-mcp"],
-      "env": {
-        "KEYCHAIN_BACKEND": "aws-kms",
-        "AWS_KMS_KEY_ID": "arn:aws:kms:us-east-1:...",
-        "AWS_REGION": "us-east-1"
-      }
-    }
-  }
-}
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=memory \
+  --env "KEYCHAIN_PRIVATE_KEY=<base58-private-key-or-path-to-keypair.json>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
 ```
 
-### Privy example
+---
+
+### Privy
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-privy
+```
+
+**Claude Desktop**
 
 ```json
 {
@@ -103,23 +119,37 @@ npm install @orquestradev/signer-mcp @solana/keychain-privy
       "env": {
         "KEYCHAIN_BACKEND": "privy",
         "PRIVY_APP_ID": "clxxxxxxxxxxxxxxxx",
-        "PRIVY_APP_SECRET": "your-app-secret",
-        "PRIVY_WALLET_ID": "your-wallet-id"
+        "PRIVY_APP_SECRET": "<your-app-secret>",
+        "PRIVY_WALLET_ID": "<your-wallet-id>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
       }
     }
   }
 }
 ```
 
-### Claude Code
-
-To add this MCP server to Claude Code, update your MCP configuration:
+**Claude Code**
 
 ```bash
-claude code mcp add solana-signer --command npx --args "-y" --args "@orquestradev/signer-mcp" --env KEYCHAIN_BACKEND=memory --env "KEYCHAIN_PRIVATE_KEY=<base58-or-path-to-keypair.json>" --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=privy \
+  --env "PRIVY_APP_ID=clxxxxxxxxxxxxxxxx" \
+  --env "PRIVY_APP_SECRET=<your-app-secret>" \
+  --env "PRIVY_WALLET_ID=<your-wallet-id>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
 ```
 
-Or manually add to your Claude Code config file:
+---
+
+### Turnkey
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-turnkey
+```
+
+**Claude Desktop**
 
 ```json
 {
@@ -128,13 +158,411 @@ Or manually add to your Claude Code config file:
       "command": "npx",
       "args": ["-y", "@orquestradev/signer-mcp"],
       "env": {
-        "KEYCHAIN_BACKEND": "memory",
-        "KEYCHAIN_PRIVATE_KEY": "<base58-or-path-to-keypair.json>",
+        "KEYCHAIN_BACKEND": "turnkey",
+        "TURNKEY_API_PUBLIC_KEY": "<your-api-public-key>",
+        "TURNKEY_API_PRIVATE_KEY": "<your-api-private-key>",
+        "TURNKEY_ORGANIZATION_ID": "<your-org-id>",
+        "TURNKEY_SIGN_WITH": "<private-key-id-or-address>",
         "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
       }
     }
   }
 }
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=turnkey \
+  --env "TURNKEY_API_PUBLIC_KEY=<your-api-public-key>" \
+  --env "TURNKEY_API_PRIVATE_KEY=<your-api-private-key>" \
+  --env "TURNKEY_ORGANIZATION_ID=<your-org-id>" \
+  --env "TURNKEY_SIGN_WITH=<private-key-id-or-address>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### AWS KMS
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-aws-kms
+```
+
+Credentials are read from the standard AWS credential chain (env vars, `~/.aws/credentials`, IAM role, etc.).
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "aws-kms",
+        "AWS_KMS_KEY_ID": "arn:aws:kms:us-east-1:123456789012:key/<key-id>",
+        "AWS_REGION": "us-east-1",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=aws-kms \
+  --env "AWS_KMS_KEY_ID=arn:aws:kms:us-east-1:123456789012:key/<key-id>" \
+  --env "AWS_REGION=us-east-1" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### GCP KMS
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-gcp-kms
+```
+
+Credentials are read from Application Default Credentials (`gcloud auth application-default login`).
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "gcp-kms",
+        "GCP_PROJECT_ID": "<your-project-id>",
+        "GCP_LOCATION_ID": "us-east1",
+        "GCP_KEY_RING_ID": "<your-key-ring>",
+        "GCP_CRYPTO_KEY_ID": "<your-crypto-key>",
+        "GCP_CRYPTO_KEY_VERSION_ID": "1",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=gcp-kms \
+  --env "GCP_PROJECT_ID=<your-project-id>" \
+  --env "GCP_LOCATION_ID=us-east1" \
+  --env "GCP_KEY_RING_ID=<your-key-ring>" \
+  --env "GCP_CRYPTO_KEY_ID=<your-crypto-key>" \
+  --env "GCP_CRYPTO_KEY_VERSION_ID=1" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### Fireblocks
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-fireblocks
+```
+
+`FIREBLOCKS_API_SECRET_PATH` must point to a local file containing the RSA private key.
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "fireblocks",
+        "FIREBLOCKS_API_KEY": "<your-api-key>",
+        "FIREBLOCKS_API_SECRET_PATH": "/path/to/fireblocks_secret.key",
+        "FIREBLOCKS_VAULT_ACCOUNT_ID": "0",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=fireblocks \
+  --env "FIREBLOCKS_API_KEY=<your-api-key>" \
+  --env "FIREBLOCKS_API_SECRET_PATH=/path/to/fireblocks_secret.key" \
+  --env "FIREBLOCKS_VAULT_ACCOUNT_ID=0" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### DFNS
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-dfns
+```
+
+`DFNS_PRIVATE_KEY_PEM_PATH` must point to a local file containing the service account private key in PEM format.
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "dfns",
+        "DFNS_APP_ID": "<your-app-id>",
+        "DFNS_AUTH_TOKEN": "<your-auth-token>",
+        "DFNS_WALLET_ID": "<your-wallet-id>",
+        "DFNS_CREDENTIAL_ID": "<your-credential-id>",
+        "DFNS_PRIVATE_KEY_PEM_PATH": "/path/to/dfns_private_key.pem",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=dfns \
+  --env "DFNS_APP_ID=<your-app-id>" \
+  --env "DFNS_AUTH_TOKEN=<your-auth-token>" \
+  --env "DFNS_WALLET_ID=<your-wallet-id>" \
+  --env "DFNS_CREDENTIAL_ID=<your-credential-id>" \
+  --env "DFNS_PRIVATE_KEY_PEM_PATH=/path/to/dfns_private_key.pem" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### HashiCorp Vault
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-vault
+```
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "vault",
+        "VAULT_ADDR": "https://vault.example.com:8200",
+        "VAULT_TOKEN": "<your-vault-token>",
+        "VAULT_KEY_NAME": "<your-key-name>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=vault \
+  --env "VAULT_ADDR=https://vault.example.com:8200" \
+  --env "VAULT_TOKEN=<your-vault-token>" \
+  --env "VAULT_KEY_NAME=<your-key-name>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### Coinbase Developer Platform (CDP)
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-cdp
+```
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "cdp",
+        "CDP_API_KEY_NAME": "<your-api-key-name>",
+        "CDP_API_KEY_PRIVATE_KEY": "<your-api-key-private-key>",
+        "CDP_WALLET_ID": "<your-wallet-id>",
+        "CDP_ADDRESS_ID": "<your-address-id>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=cdp \
+  --env "CDP_API_KEY_NAME=<your-api-key-name>" \
+  --env "CDP_API_KEY_PRIVATE_KEY=<your-api-key-private-key>" \
+  --env "CDP_WALLET_ID=<your-wallet-id>" \
+  --env "CDP_ADDRESS_ID=<your-address-id>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### Crossmint
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-crossmint
+```
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "crossmint",
+        "CROSSMINT_API_KEY": "<your-api-key>",
+        "CROSSMINT_WALLET_LOCATOR": "<your-wallet-locator>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=crossmint \
+  --env "CROSSMINT_API_KEY=<your-api-key>" \
+  --env "CROSSMINT_WALLET_LOCATOR=<your-wallet-locator>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### Openfort
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-openfort
+```
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "openfort",
+        "OPENFORT_SECRET_KEY": "<your-secret-key>",
+        "OPENFORT_ACCOUNT_ADDRESS": "<your-account-address>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=openfort \
+  --env "OPENFORT_SECRET_KEY=<your-secret-key>" \
+  --env "OPENFORT_ACCOUNT_ADDRESS=<your-account-address>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
+```
+
+---
+
+### Para
+
+```bash
+npm install @orquestradev/signer-mcp @solana/keychain-para
+```
+
+**Claude Desktop**
+
+```json
+{
+  "mcpServers": {
+    "solana-signer": {
+      "command": "npx",
+      "args": ["-y", "@orquestradev/signer-mcp"],
+      "env": {
+        "KEYCHAIN_BACKEND": "para",
+        "PARA_API_KEY": "<your-api-key>",
+        "PARA_WALLET_ID": "<your-wallet-id>",
+        "PARA_USER_SHARE": "<your-user-share>",
+        "SOLANA_RPC_URL": "https://api.mainnet-beta.solana.com"
+      }
+    }
+  }
+}
+```
+
+**Claude Code**
+
+```bash
+claude code mcp add solana-signer \
+  --command npx \
+  --args "-y" --args "@orquestradev/signer-mcp" \
+  --env KEYCHAIN_BACKEND=para \
+  --env "PARA_API_KEY=<your-api-key>" \
+  --env "PARA_WALLET_ID=<your-wallet-id>" \
+  --env "PARA_USER_SHARE=<your-user-share>" \
+  --env "SOLANA_RPC_URL=https://api.mainnet-beta.solana.com"
 ```
 
 ## Development
