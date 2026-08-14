@@ -29,7 +29,7 @@ One command to add to any MCP client:
 | `get_signer_address` | Returns the signer's Solana public key |
 | `check_signer_availability` | Pings the backend to verify it is reachable |
 | `sign_message` | Signs an arbitrary message (UTF-8 or `0x`-prefixed hex) |
-| `sign_transaction` | Signs a base64-encoded compiled transaction wire bytes |
+| `sign_transaction` | Signs a base64-encoded compiled transaction wire bytes; optionally refuses anything but the transaction a given `binding` was taken over |
 | `sign_and_send_transaction` | Signs and broadcasts a transaction; returns the tx signature (base58) |
 
 ## Supported Backends
@@ -577,6 +577,47 @@ npm run build
 # Run locally (memory backend)
 KEYCHAIN_BACKEND=memory KEYCHAIN_PRIVATE_KEY=<base58-key> node dist/index.js
 ```
+
+### sign_transaction
+
+Accepts `transaction` (base64 wire), and optionally `binding` and `binding_strength`.
+
+```json
+{
+  "transaction": "<base64-wire-bytes>"
+}
+```
+
+**Optional: refuse bytes that were not the ones you checked.**
+
+If you had the transaction simulated or verified somewhere before it reached the signer,
+that check is only worth something when the same bytes arrive here. Pass the digest and the
+transaction is signed *only* if it hashes to it:
+
+```json
+{
+  "transaction": "<base64-wire-bytes>",
+  "binding": "3069f491a924d8f2...",
+  "binding_strength": "exact"
+}
+```
+
+Omit `binding` and behaviour is unchanged. Supply one that does not match and nothing is
+signed — the tool returns an error and no signature.
+
+The digest is taken over the transaction's **message**, not the whole transaction, which is
+why it survives signing: signatures are not part of what it covers.
+
+```
+versioned = (messageBytes[0] & 0x80) !== 0
+version   = versioned ? "v0" : "legacy"
+body      = versioned ? messageBytes.slice(1) : messageBytes
+binding   = sha256( utf8(strength) || 0x00 || utf8(version) || 0x00 || body )
+```
+
+Note that a **v0** message excludes its version prefix byte from the body. Only `exact` is
+accepted: a weaker digest does not cover the blockhash and would admit bytes re-stamped
+onto a different one.
 
 ### sign_and_send_transaction
 
