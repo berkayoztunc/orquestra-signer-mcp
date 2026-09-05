@@ -64,3 +64,41 @@ const HEX_64 = /^[0-9a-f]{64}$/;
 export function isBinding(value: string): boolean {
   return HEX_64.test(value.trim().toLowerCase());
 }
+
+/**
+ * The binding check both signing tools run, so the two cannot drift.
+ *
+ * Returns the refusal TEXT when the caller supplied a binding the transaction does not
+ * match, and `null` when there is nothing to refuse — either because no binding was
+ * supplied, or because it matched. The caller renders the error; this decides it.
+ *
+ * Extracted when `sign_and_send_transaction` gained the same guard. Two copies of a
+ * check that decides whether a signature is produced is one copy too many: the one that
+ * gets updated is never reliably the one on the path an agent actually takes.
+ */
+export function bindingRefusal(
+  args: Record<string, unknown>,
+  messageBytes: ReadonlyBytes,
+): string | null {
+  const expected = args['binding'];
+  if (expected === undefined) return null;
+
+  const strength = args['binding_strength'] ?? 'exact';
+  if (strength !== 'exact') {
+    return (
+      `Unsupported binding_strength ${String(strength)}: only 'exact' is supported. ` +
+      'A weaker digest does not cover the blockhash, so it would accept bytes ' +
+      're-stamped onto a different one.'
+    );
+  }
+  if (typeof expected !== 'string' || !isBinding(expected)) {
+    return 'Invalid "binding": expected a 64-character sha256 hex digest.';
+  }
+  if (!bindingMatches(messageBinding(messageBytes, 'exact'), expected)) {
+    return (
+      'Refused: this transaction does not match the binding you supplied, so it is not ' +
+      'the transaction that was checked. Nothing was signed.'
+    );
+  }
+  return null;
+}

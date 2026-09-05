@@ -4,6 +4,7 @@ import type { Transaction, TransactionWithinSizeLimit, TransactionWithLifetime }
 import type { Address } from '@solana/addresses';
 import type { SignatureBytes } from '@solana/keys';
 import { getTransactionDecoder, getBase64EncodedWireTransaction } from '@solana/transactions';
+import { bindingRefusal } from '../binding.js';
 
 const DEFAULT_RPC_URL = 'https://api.mainnet-beta.solana.com';
 
@@ -61,6 +62,19 @@ export const signAndSendTransactionTool: Tool = {
         type: 'boolean',
         description:
           'Skip preflight transaction checks. Defaults to false.',
+      },
+      binding: {
+        type: 'string',
+        description:
+          'Optional sha256 hex digest over the transaction MESSAGE. When present, the ' +
+          'transaction is signed and sent ONLY if it hashes to this. Omit it and ' +
+          'behaviour is unchanged. This tool BROADCASTS, so a mismatch here is the last ' +
+          'moment anything can refuse.',
+      },
+      binding_strength: {
+        type: 'string',
+        enum: ['exact'],
+        description: 'Only `exact` is supported; it covers the blockhash. Defaults to `exact`.',
       },
     },
     required: ['transaction'],
@@ -125,6 +139,16 @@ export async function handleSignAndSendTransaction(
     };
   }
   const typedTx = decodedTx as Transaction & TransactionWithinSizeLimit & TransactionWithLifetime;
+
+  // Refuse BEFORE signing, and this tool then BROADCASTS — so this is the last moment
+  // anything can refuse. The bundled skill calls this step "most common" and tells the
+  // model to simulate first, in a different server; nothing carried evidence that the
+  // simulation happened, or that it happened over these bytes. Absent `binding`,
+  // behaviour is unchanged.
+  const refusal = bindingRefusal(args as Record<string, unknown>, decodedTx.messageBytes);
+  if (refusal !== null) {
+    return { isError: true, content: [{ type: 'text', text: refusal }] };
+  }
 
   // Sign
   let sigDict: Readonly<Record<string, SignatureBytes>>;
