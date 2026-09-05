@@ -7,7 +7,7 @@ import {
   getBase64EncodedWireTransaction,
   getTransactionDecoder,
 } from '@solana/transactions';
-import { bindingMatches, isBinding, messageBinding } from '../binding.js';
+import { bindingRefusal } from '../binding.js';
 
 export const signTransactionTool: Tool = {
   name: 'sign_transaction',
@@ -98,46 +98,9 @@ export async function handleSignTransaction(
   // holds a receipt for transaction A, something passes transaction B, and the signature
   // is perfectly valid for the wrong thing. Custody protects the key; this protects the
   // action. Absent `binding`, nothing below changes.
-  const rawArgs = args as Record<string, unknown>;
-  const expected = rawArgs['binding'];
-  if (expected !== undefined) {
-    const strength = rawArgs['binding_strength'] ?? 'exact';
-    if (strength !== 'exact') {
-      return {
-        isError: true,
-        content: [
-          {
-            type: 'text',
-            text:
-              `Unsupported binding_strength ${String(strength)}: only 'exact' is ` +
-              'supported. A weaker digest does not cover the blockhash, so it would ' +
-              'accept bytes re-stamped onto a different one.',
-          },
-        ],
-      };
-    }
-    if (typeof expected !== 'string' || !isBinding(expected)) {
-      return {
-        isError: true,
-        content: [
-          { type: 'text', text: 'Invalid "binding": expected a 64-character sha256 hex digest.' },
-        ],
-      };
-    }
-    const computed = messageBinding(decodedTx.messageBytes, 'exact');
-    if (!bindingMatches(computed, expected)) {
-      return {
-        isError: true,
-        content: [
-          {
-            type: 'text',
-            text:
-              'Refused: this transaction does not match the binding you supplied, so it ' +
-              'is not the transaction that was checked. Nothing was signed.',
-          },
-        ],
-      };
-    }
+  const refusal = bindingRefusal(args as Record<string, unknown>, decodedTx.messageBytes);
+  if (refusal !== null) {
+    return { isError: true, content: [{ type: 'text', text: refusal }] };
   }
 
   // signTransactions returns SignatureDictionary[] (Record<Address, SignatureBytes>), not signed txs.
